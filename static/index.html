@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>BriefReady</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--tx:#1b2430;--mu:#5b6675;--bd:#d5dbe3;--ac:#1f4e79;--ok:#d7f0de;--okt:#14532d;--un:#fff0c2;--unt:#6b4e00;--mi:#fbd9d9;--mit:#7a1f1f}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b222b;--tx:#e8edf3;--mu:#9aa6b5;--bd:#334050;--ac:#7fb2e5;--ok:#173a25;--okt:#a7e3bb;--un:#4a3a0a;--unt:#ffe08a;--mi:#4a1c1c;--mit:#ffb3b3}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+main{max-width:1050px;margin:0 auto;padding:16px}h1{margin:0;font-size:24px;color:var(--ac)}h2{font-size:16px;margin:0 0 8px}p.s{color:var(--mu);margin:2px 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+textarea{width:100%;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:10px}
+button{font:inherit;background:var(--ac);color:var(--bg);border:0;border-radius:8px;padding:8px 14px;cursor:pointer;margin:6px 6px 0 0}button.g{background:none;color:var(--ac);border:1px solid var(--ac)}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.orig{white-space:pre-wrap;overflow-wrap:anywhere}mark{border-radius:3px;padding:0 2px;color:inherit}mark.Confirmed{background:var(--ok)}mark.Unclear{background:var(--un)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:10px;padding:1px 9px;margin-right:6px}
+.tag.Confirmed{background:var(--ok);color:var(--okt)}.tag.Unclear{background:var(--un);color:var(--unt)}.tag.Missing{background:var(--mi);color:var(--mit)}
+.it{border-top:1px solid var(--bd);padding:7px 0;overflow-wrap:anywhere}.it:first-of-type{border-top:0}.q{color:var(--mu);font-size:13px}#out{display:none}#err{color:var(--mit);margin:6px 0 0}
+</style></head><body><main>
+<h1>BriefReady</h1><p class="s">Paste a project request. Get a draft brief that shows what is confirmed, what is unclear and what is still missing.</p>
+<div class="card"><h2>1. Paste the client’s request</h2><textarea id="in" rows="6" maxlength="8000" placeholder="Paste a chat message or email here…"></textarea>
+<button id="go">Review request</button><button class="g" id="ex">Try an example</button><button class="g" id="clr">Clear</button><div id="err"></div></div>
+<div id="out"><p class="q" id="mode"></p>
+<div class="grid"><div class="card"><h2>Original request</h2><div class="orig" id="orig"></div><p class="q"><mark class="Confirmed">Confirmed</mark> <mark class="Unclear">Unclear wording</mark></p></div>
+<div class="card"><h2>Review</h2><div id="rev"></div></div></div>
+<div class="card"><h2>2. Edit and copy</h2><p class="q">Everything below is editable. The brief uses only details the client stated; the rest says “To be confirmed”.</p>
+<div class="grid"><div><b>Brief</b><textarea id="brief" rows="22"></textarea><button data-c="brief">Copy brief</button></div>
+<div><b>Deliverables checklist</b><textarea id="chk" rows="9"></textarea><button data-c="chk">Copy checklist</button><br><b>Questions for the client</b><textarea id="qs" rows="10"></textarea><button data-c="qs">Copy questions</button></div></div>
+<button class="g" id="all">Copy everything</button></div></div></main>
+<script>
+const $=s=>document.querySelector(s);
+const EX='Hi, I need a modern website for my bakery. It should be simple and look nice, with online ordering. I’ll send the photos and logo. Need it ASAP, budget around ₹20,000. WordPress is fine.';
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const lab={deliverable:'Deliverable',pages:'Pages',features:'Feature',deadline:'Deadline',budget:'Budget',content:'Content from client',platform:'Platform',constraint:'Constraint',style:'Wording',time:'Timing',scope:'Scope'};
+function render(text,d){
+ const mark=new Array(text.length).fill(0),pr={Confirmed:1,Unclear:2};
+ for(const it of d.items){if(!it.quote)continue;let i=text.indexOf(it.quote);while(i>=0){for(let k=i;k<i+it.quote.length;k++)mark[k]=Math.max(mark[k],pr[it.label]);i=text.indexOf(it.quote,i+it.quote.length);}}
+ let h='',k=0;while(k<text.length){let j=k;while(j<text.length&&mark[j]===mark[k])j++;const s=esc(text.slice(k,j));h+=mark[k]?'<mark class="'+(mark[k]===2?'Unclear':'Confirmed')+'">'+s+'</mark>':s;k=j;}
+ $('#orig').innerHTML=h;
+ const row=(l,t,q)=>'<div class="it"><span class="tag '+l+'">'+l+'</span>'+esc(t)+(q?'<div class="q">Quote: “'+esc(q)+'”</div>':'')+'</div>';
+ let rv='';for(const l of ['Confirmed','Unclear'])for(const i of d.items.filter(x=>x.label===l))rv+=row(l,(lab[i.category]||i.category)+': '+i.value,i.quote);
+ for(const m of d.missing)rv+=row('Missing',m.value);
+ $('#rev').innerHTML=rv;$('#brief').value=d.brief;$('#chk').value=d.checklist;$('#qs').value=d.questions;
+  $('#mode').textContent=(d.mode==='ai'?'Points proposed by AI, each checked against your text.':'AI unavailable, so rule-based extraction was used. Reason: '+(d.ai_error||'unknown'))+(d.rejected?' '+d.rejected+' unsupported point(s) were discarded.':'');
+ $('#out').style.display='block';
+}
+async function run(text){$('#err').textContent='';$('#go').disabled=true;
+ try{const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+  if(!r.ok){$('#err').textContent=r.status===429?'Too many requests. Please wait a minute.':'Please paste a request of 5 to 8000 characters.';return;}
+  render(text,await r.json());}catch(e){$('#err').textContent='Could not reach the server. Try again.';}finally{$('#go').disabled=false;}}
+$('#go').onclick=()=>{const t=$('#in').value.trim();t?run(t):$('#in').focus();};
+$('#ex').onclick=()=>{$('#in').value=EX;run(EX);};
+$('#clr').onclick=()=>{$('#in').value='';$('#out').style.display='none';$('#err').textContent='';};
+async function copy(txt,b){const o=b.textContent;try{await navigator.clipboard.writeText(txt);b.textContent='Copied';}catch(e){b.textContent='Press Ctrl+C';}setTimeout(()=>b.textContent=o,1500);}
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>copy($('#'+b.dataset.c).value,b));
+$('#all').onclick=e=>copy([$('#brief').value,$('#chk').value,$('#qs').value].join('\n\n'),e.target);
+</script></body></html>
